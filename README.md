@@ -1,0 +1,2 @@
+# Codex_Practical
+一个用来学习怎么把codex连接到github上的小仓库
