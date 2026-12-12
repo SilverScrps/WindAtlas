@@ -4,7 +4,7 @@
   <p><strong>转动地球找到急流，侧过视角看风如何随高度变化。</strong></p>
   <p>从离地 10 米到海拔 50 公里，一份 HTML 就能离线探索全球风场。</p>
   <p>
-    <a href="https://github.com/SilverScrps/Codex_Practical/releases/latest/download/WindAtlas.html"><b>下载离线版 ↓</b></a>　·
+    <a href="dist/WindAtlas.zip?raw=true"><b>下载离线版 ↓</b></a>　·
     <a href="#第一次探索">操作指南</a>　·
     <a href="wind/README.md">数据与算法</a>　·
     <a href="README.en.md">English</a>　·
@@ -16,7 +16,7 @@
 
 ## 第一次探索
 
-下载 [WindAtlas.html](https://github.com/SilverScrps/Codex_Practical/releases/latest/download/WindAtlas.html)（约 20 MB），用浏览器打开。地图和气象数据都在文件里，无需安装、注册或申请密钥。已有源码的读者也可以直接打开根目录的 `index.html`。
+下载 [WindAtlas.zip](dist/WindAtlas.zip?raw=true)（约 12 MB），解压后用浏览器打开 `WindAtlas.html`。地图和气象数据都在文件里，无需安装、注册或申请密钥。已有源码的读者也可以直接打开根目录的 `index.html`。
 
 1. **沿着急流找一个点。** 在默认的 11 km 高度，沿东亚上空的红紫色风带移动。悬停等压线读取 hPa，单击风带查看当地从近地面到高空的风速剖面。
 2. **把风带转到侧面。** 切换到「三维粒子云」，选「低空与急流」和「侧视」。逐步把高度收窄到 8–13 km，观察高速气流最集中的高度。按空格暂停，点击粒子读取位置、风速、风向和气压。
@@ -51,7 +51,7 @@
 
 前端使用原生 JavaScript 和 Canvas 2D。修改后刷新页面即可查看效果。以下命令都在仓库根目录运行。
 
-**打包单文件**　使用 Python 3.10+ 标准库，把已有脚本、样式和数据内嵌到 `wind/WindAtlas.html`。
+**打包单文件**　使用 Python 3.10+ 标准库，把已有脚本、样式和数据内嵌到 `wind/WindAtlas.html`。添加 `--zip` 参数可以同时重新生成 `dist/WindAtlas.zip`。
 
 ```sh
 python wind/build.py

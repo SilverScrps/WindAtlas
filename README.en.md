@@ -4,7 +4,7 @@
   <p><strong>Follow a jet stream around the globe, then turn it sideways.</strong></p>
   <p>Explore winds from 10 m above ground to 50 km above sea level in a single offline HTML file.</p>
   <p>
-    <a href="https://github.com/SilverScrps/Codex_Practical/releases/latest/download/WindAtlas.html"><b>Download WindAtlas ↓</b></a>　·
+    <a href="dist/WindAtlas.zip?raw=true"><b>Download WindAtlas ↓</b></a>　·
     <a href="#first-flight">Quick start</a>　·
     <a href="wind/README.md">Methods (中文)</a>　·
     <a href="README.md">简体中文</a>　·
@@ -16,7 +16,7 @@
 
 ## First flight
 
-Download [WindAtlas.html](https://github.com/SilverScrps/Codex_Practical/releases/latest/download/WindAtlas.html) (about 20 MB) and open it in a browser. The file includes the map and all weather data. No account, API key or server is needed. If you have the source, open the root `index.html`. The interface is in Simplified Chinese.
+Download [WindAtlas.zip](dist/WindAtlas.zip?raw=true) (about 12 MB), extract it and open `WindAtlas.html` in a browser. The file includes the map and all weather data. No account, API key or server is needed. If you have the source, open the root `index.html`. The interface is in Simplified Chinese.
 
 1. **Find the jet.** At the default 11 km level, follow the red and purple band over East Asia. Hover over an isobar to read pressure in hPa. Click the band to see how wind speed changes with altitude.
 2. **Turn the jet sideways.** Select 三维粒子云 (3D cloud), 低空与急流 (0–16 km) and 侧视 (side view). Narrow the altitude range to 8–13 km. Press Space to pause and click a particle for its position, wind and pressure.
@@ -51,7 +51,7 @@ Vertical motion uses **DZDT**, the GFS geometric vertical velocity in m/s, sampl
 
 The viewer uses plain JavaScript and Canvas 2D. Refresh after editing. Run all commands from the repository root.
 
-**Build the offline file** with Python 3.10+ and its standard library. The output is `wind/WindAtlas.html`.
+**Build the offline file** with Python 3.10+ and its standard library. The output is `wind/WindAtlas.html`. Add `--zip` to also rebuild `dist/WindAtlas.zip`.
 
 ```sh
 python wind/build.py
