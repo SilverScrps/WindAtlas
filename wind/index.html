@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>风域 · 全球三维风场 v3.1</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="scene">
+<canvas id="stars"></canvas>
+<canvas id="map" aria-label="三维风场，拖动旋转，滚轮缩放，点击查询"></canvas>
+<canvas id="flow"></canvas>
+<canvas id="highlight"></canvas>
+<canvas id="labels"></canvas>
+</main>
+<div id="pressureTip" hidden></div>
+<header>
+<div class="brand"><svg width="40" height="40" viewBox="0 0 42 42" fill="none" aria-hidden="true"><defs><linearGradient id="logo" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#96fff1"/><stop offset="1" stop-color="#28bce4"/></linearGradient></defs><g fill="url(#logo)"><path d="M2 19C7 9 13 4 21 4c6 0 11 3 14 7C20 3 14 21 2 19Z"/><path d="M1 23C16 23 20 6 35 14l5 4C24 14 17 35 1 23Z"/><path d="M6 30c13 5 21-12 35-8C28 23 21 45 6 30Z"/><path d="M15 37c11 0 17-11 24-11-4 9-15 15-24 11Z"/></g></svg><h1>风域</h1><span>全球三维风场</span></div>
+<div class="meta"><span class="source"><i></i>GFS</span><time id="stamp"></time><em>UTC+8</em></div>
+<button id="info" title="数据说明与操作指南" data-i="info" aria-label="数据说明"></button>
+<button id="full" title="全屏" data-i="full" aria-label="全屏"></button>
+</header>
+<nav class="glass">
+<button id="globe" data-i="globe" aria-pressed="true">全球视图</button>
+<button id="stack" data-i="stack" aria-pressed="false">三维粒子云</button>
+</nav>
+<section class="glass" id="probe" hidden>
+<div class="coords"><b id="coord"></b><button title="关闭查询" aria-label="关闭查询" data-i="x" id="close"></button></div>
+<div id="readout"></div>
+</section>
+<aside>
+<section class="glass volumeSettings">
+<div class="railTitle"><span data-i="layers">粒子云</span><small>高度范围</small></div>
+<div class="ranges">
+<div class="colorMode" role="group" aria-label="粒子配色"><button id="byWind" aria-pressed="true">水平风速</button><button id="byLift" aria-pressed="false">垂直速度</button></div>
+<label>上限 <output id="upperText"></output><input aria-label="上限高度" id="upper" type="range" min="1" max="50" step="0.5" value="50"></label>
+<label>下限 <output id="lowerText"></output><input aria-label="下限高度" id="lower" type="range" min="0" max="49" step="0.5" value="0"></label>
+<div class="presets"><button data-band="0,50">全高度</button><button data-band="0,16">低空与急流</button><button data-band="16,50">平流层</button></div>
+<label>粒子密度 <output id="densityText">40%</output><input type="range" aria-label="粒子密度" id="density" min="25" max="200" step="5" value="40"></label>
+<div class="cam"><button id="side">侧视</button><button id="oblique">斜视</button><button id="topView">俯视</button></div>
+</div>
+</section>
+<section class="glass levels">
+<div class="railTitle"><span data-i="layers">高度层</span><small title="该层全球格点气压中位数，10 米层显示海平面气压">≈ hPa</small></div>
+<div id="levels" role="group" aria-label="选择高度层"></div>
+</section>
+<section class="glass toggles">
+<button role="switch" aria-checked="true" id="particles" data-i="wind">风向粒子<i></i></button>
+<button role="switch" aria-checked="true" id="vertical" data-i="vertical">垂直运动<i></i></button>
+<button role="switch" aria-checked="true" id="pressure" data-i="contour"><span id="pressureName">等压线</span><i></i></button>
+<button role="switch" aria-checked="true" id="cities" data-i="pin">地名<i></i></button>
+<button role="switch" aria-checked="false" id="grid" data-i="grid">经纬网<i></i></button>
+</section>
+</aside>
+<div class="tools glass">
+<button id="zoomIn" data-i="plus" aria-label="放大" title="放大"></button>
+<button id="zoomOut" data-i="minus" aria-label="缩小" title="缩小"></button>
+<button id="reset" data-i="target" aria-label="回到亚洲" title="重置视角 · 亚洲"></button>
+</div>
+<section class="legend glass">
+<div><span data-i="wind"><span id="scaleTitle">水平风速</span></span><select id="unit" title="选择风速单位" aria-label="风速单位"><option>m/s</option><option>km/h</option><option>kt</option></select></div>
+<div id="directions" hidden><span>↓ 下沉</span><span>灰色为无数据</span><span>↑ 上升</span></div>
+<div id="bar"></div><div id="ticks"></div>
+</section>
+<footer>
+<div class="play glass"><button id="play" data-i="pause" title="暂停粒子" aria-label="暂停粒子"></button><button id="rate" title="切换粒子速度">1×</button></div>
+<div class="hints"><span data-i="mouse">拖动旋转</span><span id="panHint">中键平移</span><span>滚轮缩放</span><span>点击取值</span></div>
+</footer>
+<button id="mobile" class="glass" data-i="layers" aria-label="高度和图层"></button>
+<div id="loading">正在绘制全球风场…</div>
+<dialog id="about">
+<div class="coords"><h2>风场数据与操作</h2><button data-i="x" aria-label="关闭" onclick="this.closest('dialog').close()"></button></div>
+<p id="date"></p>
+<h3>如何探索</h3>
+<p>拖动旋转，滚轮或双指缩放。点击任意位置，查看风速、来向和气压，还能沿高度剖面切换图层。点左侧定位键回到亚洲。</p>
+<p>全球视图下，将鼠标移到等压线上，可以高亮曲线并读取气压（hPa）。线上的数字也以 hPa 为单位。</p>
+<p>三维粒子云以选点或球心为中心。左键旋转，按住鼠标中键拖动可平移区域，也可按 Shift 加左键拖动。滚轮调整地理范围。使用高度上下限查看任意区间。点粒子查询所在高度的风，点底图查询近地面风。底图等压线表示海平面气压。</p>
+<h3>怎样读图</h3>
+<p>粒子亮端为去向，水平风向读数按来向表示。左下角色标可切换 m/s、km/h、kt。高度同时显示公里和英尺，0.01 km / 33 ft 为离地 10 米，其余为近似海拔。高度轴按所选范围放大。</p>
+<p>在三维粒子云中切换「垂直速度」配色，蓝色为下沉，暖色为上升。灰色表示缺少垂直数据，粒子仅水平移动。「垂直运动」单独控制升降，不改变读数。色标外的速度使用端点色。</p>
+<p>升降取自 GFS 几何垂直速度 DZDT（wz，m/s，向上为正），用相邻有效等压面的位势高度插值。最低有效等压面以下不外推。三向速度采用同一加速时间步，动画仅演示单时次分析场，不能表示未来轨迹、局地湍流或某架飞机的实际升降。</p>
+<p>近地层等压线和气压读数采用海平面气压。其余各层按位势高度从等压面插值，风分量线性插值，气压对数插值。地形遮挡处显示灰色。右侧约值为该层有效格点的气压中位数（hPa）。</p>
+<p class="credits"><a id="source" target="_blank" rel="noopener">NOAA GFS · GRIB2 ↗</a><a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth · 地形与海岸线 ↗</a></p>
+</dialog>
+<script src="weather.js"></script>
+<script src="earth.js"></script>
+<script src="pressure.js"></script>
+<script src="vertical.js"></script>
+<script src="volume.js"></script>
+<script src="app.js"></script>
+</body></html>

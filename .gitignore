@@ -1,0 +1,11 @@
+# Offline bundle and raw model downloads
+/wind/WindAtlas.html
+*.grib2
+*.grb2
+
+# Local Python environments and OS metadata
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+Thumbs.db
