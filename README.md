@@ -4,10 +4,12 @@
   <p><strong>转动地球找到急流，侧过视角看风如何随高度变化。</strong></p>
   <p>从离地 10 米到海拔 50 公里，一份 HTML 就能离线探索全球风场。</p>
   <p>
+    <a href="https://silverscrps.github.io/WindAtlas/"><b>在线体验</b></a>　·
     <a href="dist/WindAtlas.zip?raw=true"><b>下载离线版 ↓</b></a>　·
     <a href="#第一次探索">操作指南</a>　·
     <a href="wind/README.md">数据与算法</a>　·
     <a href="README.en.md">English</a>　·
+    <a href="CHANGELOG.md">更新日志</a>　·
     <a href="LICENSE">MIT</a>
   </p>
   <img src="docs/images/globe.png" width="100%" alt="以东亚为中心的三维地球。11 公里高度的高速气流从中国东部延伸到日本以东，等压线数值沿曲线标注。">
@@ -35,6 +37,7 @@
 | 平移三维区域 | 按住鼠标中键拖动，或按住 <kbd>Shift</kbd> 再用左键拖动 |
 | 改变高度 | 全球视图用 <kbd>↑</kbd> <kbd>↓</kbd> 切换 12 个高度。三维视图用上下限滑块截取任意高度区间 |
 | 读出风速和高度 | 左下角可选 m/s、km/h 或 kt。高度同时显示 km 和 ft，垂直速度另附 ft/min |
+| 微调三维取值点 | 点选后拖动 X（经度）、Y（纬度）、Z（高度）手柄，或用面板滑杆、方向键和数字输入微调 |
 | 调整画面 | 三维粒子密度默认 40%，可调至 25%–200%。窄屏点右上角按钮展开设置 |
 
 ## 粒子为什么会上下移动？

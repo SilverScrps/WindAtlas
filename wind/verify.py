@@ -108,7 +108,8 @@ def check(browser):
       return {up,down,missing};
     }'''))
     page.click('#vertical');rendered()
-    run('window.before=volumeParticles.map(p=>[p.x,p.y,p.z]);')
+    # Tracers leaving the box are respawned at a new height with a new lifetime.
+    run('window.before=volumeParticles.map(p=>[p.x,p.y,p.z,p.end]);')
     # One numerical step: angular speed corrected for latitude scales with the interpolated wind.
     print('max relative speed error',run('''()=>{
       const dt=.4,factor=.034*clamp(dx/810,.65,1.35),a=[0,0];
@@ -131,11 +132,89 @@ def check(browser):
     x,y=run('''()=>{const p=volumeParticles.find(p=>p.visible&&Math.abs(p.sx-ox)<80&&Math.abs(p.sy-oy)<60);return [p.sx,p.sy]}''')
     page.mouse.click(x,y);rendered()
     assert run("selectedZ>=8500 && selectedZ<=12500 && $('readout').innerText.includes('km')")
-    page.click('#close');page.click('#play')
+    # Move the 3D probe in isolation using the field, keyboard, panel and scene.
+    def enter(axis,value):
+        field=page.locator('#value'+axis)
+        field.fill(str(value))
+        field.press('Enter')
+    assert page.is_visible('#probeControls') and page.is_visible('#dragZ')
+    enter('X',114.30)
+    enter('Y',30.60)
+    enter('Z',11)
+    assert run('selected[0]===114.3 && selected[1]===30.6 && selectedZ===11000')
+    assert run('''()=>{const w=[0,0,0];volumeWind(...selected,selectedZ,w);
+        return $('readout').querySelector('strong').textContent===(Math.hypot(w[0],w[1])*unit).toFixed(1)}''')
+    position='[...selected,selectedZ]'
+    run("window.tracers=volumeParticles;window.view=[lon,lat,pitch,yaw,stackZoom].join()")
+    for i,axis in enumerate('XYZ'):
+        initial=run(position)
+        knob=page.locator('#drag'+axis+' .axisKnob').bounding_box()
+        sx,sy=knob['x']+knob['width']/2,knob['y']+knob['height']/2
+        vx,vy=run(f'probeAxes[{i}].vector')
+        # Drag along the projected axis, then release outside its original target.
+        length=(vx*vx+vy*vy)**.5
+        page.mouse.move(sx,sy)
+        page.mouse.down()
+        page.mouse.move(sx+vx/length*26,sy+vy/length*26,steps=4)
+        page.mouse.up()
+        after=run(position)
+        assert after[i]>initial[i] and all(after[j]==initial[j] for j in range(3) if j!=i),(axis,initial,after)
+        assert run("!probeDrag && tracers===volumeParticles && view===[lon,lat,pitch,yaw,stackZoom].join()")
+        page.focus('#slide'+axis)
+        page.keyboard.press('ArrowLeft')
+        assert abs(run(position)[i]-after[i]+(.01 if i!=2 else 10))<1e-6
+    page.click('#slideZ',position={'x':14,'y':12})
+    assert run('8500<=selectedZ && selectedZ<10000')
+    page.click('#topView');rendered()
+    assert not page.is_visible('#dragZ') and page.is_visible('#slideZ')
+    page.click('#side');rendered()
+    assert not page.is_visible('#dragY') and page.is_visible('#slideY')
+    page.click('#oblique');rendered()
+    run('setBand(0,50)');rendered()
+    enter('X',91)
+    enter('Y',30)
+    enter('Z',.5)
+    assert '地形遮挡' in page.inner_text('#readout')
+    enter('Z',0)
+    assert run("selectedZ===null && level===0 && $('readout').innerText.includes('海平面气压')")
+    enter('Z',11)
+    run('setBand(12,16)');rendered()
+    assert run("selectedZ===12000 && $('slideZ').min==='12' && $('slideZ').max==='16'")
+    enter('X',179.9);rendered()
+    enter('X',-179.9)
+    assert run("selected[0]===-179.9 && Math.abs(+$('slideX').value-180.1)<.001")
+    run('lon=5;refresh()');rendered()
+    assert page.is_visible('#probeCenter') and not page.is_visible('#dragX')
+    page.click('#probeCenter');rendered()
+    assert page.is_visible('#dragX') and run('lon===selected[0]')
+    page.click('#close');rendered()
+    assert not page.is_visible('#probeControls') and not page.is_visible('#dragX')
+    print('3D probe controls, axis drags, camera, terrain and date line OK')
+    page.click('#reset');page.click('#side');page.click('#particles');rendered()
+    x,y=run('[ox,oy]')
+    page.mouse.click(x,y);rendered()
+    assert run('selected && Math.abs(selectedZ-14000)<1 && Math.abs(selected[1]-areaY)<.1')
+    page.click('#close');page.click('#oblique');rendered()
+    assert run('''()=>{
+      if(pickVolumeMidpoint(0,0))return false;
+      for(const point of [[112,30,14000],[80,23,15800],[144,42,12100]]){
+        const [x,y]=volGeo(...point),q=pickVolumeMidpoint(x,y);
+        if(!q||q[2]<12000||q[2]>16000)return false;
+        const [a,b]=volGeo(...q);
+        if(Math.hypot(a-x,b-y)>1e-6)return false;
+      }
+      return true;
+    }''')
+    page.click('#particles');page.click('#reset');page.click('#play')
     page.set_viewport_size({'width':390,'height':844})
     page.click('#mobile');page.click('[data-band="0,50"]');page.click('#mobile')
     assert run('lower===0 && upper===50')
+    rendered()
+    run('selected=[114.3,30.6];selectedZ=11000;probe();refresh()');rendered()
+    assert run('''()=>{const a=$('axisOrigin').getBoundingClientRect(),b=$('probe').getBoundingClientRect();
+                     return a.bottom<b.top && b.bottom<H && !$('probeControls').hidden}''')
     page.click('#globe');rendered()
+    assert page.is_visible('#probe') and not page.is_visible('#probeControls') and not page.is_visible('#dragX')
     assert run('mode===0')
     assert not errors,errors
     print('OK')

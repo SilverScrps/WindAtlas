@@ -275,6 +275,7 @@ function choose(i){
 }
 function probe(){
  $('probe').hidden=!selected;
+ syncProbeControls();
  if(!selected){$('readout').replaceChildren();return}
  const [x,y]=selected,wind=[0,0,0];
  $('coord').textContent=Math.abs(y).toFixed(2)+'°'+(y>=0?'N':'S')+'　'+Math.abs(x).toFixed(2)+'°'+(x>=0?'E':'W');
@@ -285,12 +286,12 @@ function probe(){
   const [u,v,p]=wind,speed=Math.hypot(u,v),bearing=Math.round(Math.atan2(-u,-v)/D+360)%360,dir=['北','东北','东','东南','南','西南','西','西北'][Math.round(bearing/45)%8];
   html='<div class="alt">'+(atHeight||level?'':'离地 ')+heightText(probeZ)+'</div>'+'<strong>'+(speed*unit).toFixed(1)+'</strong> '+$('unit').value+' <small>水平风速</small>'+
    '<p>风向<span>'+(speed<.1?'静风':dir+'风 · '+bearing+'°')+'</span></p><p>'+(atHeight||level?'气压':'海平面气压')+'<span>'+fmt(p)+' hPa</span></p>'+liftReading(atHeight||level?verticalAt(x,y,probeZ):NaN);
- }else html='<p>此高度受地形遮挡</p>';
+ }else html='<div class="alt">'+heightText(probeZ)+'</div><p>此高度受地形遮挡，请调高取值高度</p>';
  const profile=fields.map(f=>sample(f,x,y,wind)?Math.hypot(wind[0],wind[1]):null);
  const peak=Math.max(...profile,1);
  $('readout').innerHTML=html+'<b>水平风速剖面　由低到高</b><div class="profile">'+profile.map((s,i)=>{
   const n=Math.min(2000,s*20|0)*3,desc=fields[i].name+' · '+(s==null?'地形遮挡':(s*unit).toFixed(1)+' '+$('unit').value);
-  return '<button data-level="'+i+'" aria-pressed="'+(mode&&selectedZ!==null?selectedZ===meta.heights[i]:i===level)+'" title="'+desc+'" aria-label="'+desc+'"><i style="background:'+(s==null?'#58616e':'rgb('+lut.slice(n,n+3).join(',')+')')+';height:'+s/peak*96+'%"></i></button>'
+  return '<button data-level="'+i+'" aria-pressed="'+(atHeight?i>0&&selectedZ===meta.heights[i]:i===level)+'" title="'+desc+'" aria-label="'+desc+'"><i style="background:'+(s==null?'#58616e':'rgb('+lut.slice(n,n+3).join(',')+')')+';height:'+s/peak*96+'%"></i></button>'
  }).join('')+'</div>';
 }
 function switchMode(n){
@@ -394,6 +395,7 @@ document.onkeydown=e=>{
 $('stamp').textContent=new Date(Date.parse(meta.time)+8*3600e3).toISOString().slice(0,16).replace('T',' ');
 $('date').textContent='NOAA GFS 全球分析场 · '+$('stamp').textContent+'（北京时间）。水平网格 1° × 1°，离线快照，不会自动更新。';
 $('source').href=meta.url;
+initProbeControls();
 const reliefImage=new Image();
 reliefImage.onload=()=>{
  const c=document.createElement('canvas'),g=c.getContext('2d');c.width=4320;c.height=2160;g.drawImage(reliefImage,0,0);relief=g.getImageData(0,0,c.width,c.height).data;

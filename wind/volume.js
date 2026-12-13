@@ -42,8 +42,12 @@ function volumeLayout(){
  span=76/stackZoom;range=span*.59;
  areaX=lon;areaY=clamp(lat,-90+range/2,90-range/2);
  sa=Math.sin(yaw*D);ca=Math.cos(yaw*D);sp=Math.sin(pitch*D);cp=Math.cos(pitch*D);
- const top=compact?120:100,bottom=112;
- const left=compact?12:118,right=compact?16:310;
+ // Reserve space for the open inspector so that low points and their
+ // drag handles stay reachable, especially on portrait touch screens.
+ const portraitPanel=selected&&compact&&H>610;
+ const top=compact?120:100,bottom=portraitPanel?146+Math.min(H*.36,315):112;
+ const left=selected&&!portraitPanel?Math.min(W*.36,compact?260:300):compact?12:118;
+ const right=compact?16:310;
  ox=(W+left-right)/2;oy=(H+top-bottom)/2;
  const availableW=Math.max(160,W-left-right),availableH=Math.max(150,H-top-bottom);
  const aspect=.57,vertical=compact&&H>W?.94:.49;
@@ -128,12 +132,7 @@ function volumeBase(){
   }
   ink.restore();
  }
- if(selected&&Math.abs(wrap(selected[0]-areaX))<span/2&&Math.abs(selected[1]-areaY)<range/2){
-  const foot=volGeo(...selected,lower*1000);
-  const at=volGeo(...selected,selectedZ??lower*1000);
-  ink.save();ink.setLineDash([4,4]);ink.strokeStyle='#c9fff7';ink.beginPath();ink.moveTo(foot[0],foot[1]);ink.lineTo(at[0],at[1]);ink.stroke();ink.restore();
-  marker(at[0],at[1]);
- }
+ syncProbeControls();
 }
 function spawn(p,initial=false){
  for(let n=0;n<12;n++){
@@ -232,6 +231,30 @@ function cloudFrame(dt){
  }
  flow.restore();
 }
+// If a click misses both the particles and the floor, intersect the
+// orthographic viewing ray with the box. Use the midpoint of the visible
+// segment as an initial depth, including in a perfectly side-on view.
+function pickVolumeMidpoint(x,y){
+ const a=x-ox,b=y-oy;
+ let near=-Infinity,far=Infinity;
+ for(const [origin,slope,extent] of [
+  [a*ca+b*sp*sa,cp*sa,dx/2],
+  [-a*sa+b*sp*ca,cp*ca,dy/2],
+  [-b*cp,sp,dz/2]
+ ]){
+  if(Math.abs(slope)<1e-9){
+   if(Math.abs(origin)>extent)return null;
+   continue;
+  }
+  const t0=(-extent-origin)/slope,t1=(extent-origin)/slope;
+  near=Math.max(near,Math.min(t0,t1));
+  far=Math.min(far,Math.max(t0,t1));
+  if(near>far)return null;
+ }
+ const t=(near+far)/2,dist=b*sp+t*cp,h=-b*cp+t*sp;
+ return [wrap(areaX+(a*ca+dist*sa)/lonScale),areaY-(-a*sa+dist*ca)/scale,
+         1000*clamp(lower+(.5+h/dz)*(upper-lower),lower,upper)];
+}
 function pickCloud(x,y){
  let hit=null,best=compact?144:64;
  if(opts.particles)for(const p of volumeParticles){
@@ -242,6 +265,10 @@ function pickCloud(x,y){
  selected=hit?[hit.x,hit.y]:baseInverse(x,y);
  selectedZ=hit?hit.z:null;
  if(!hit&&selected)level=0;
+ if(!selected){
+  const point=pickVolumeMidpoint(x,y);
+  if(point){selected=point.slice(0,2);selectedZ=point[2]}
+ }
  probe();refresh();
 }
 function setBand(low,high){
@@ -249,7 +276,7 @@ function setBand(low,high){
  $('lower').value=low;$('upper').value=high;
  $('lowerText').textContent=heightText(1000*low);$('upperText').textContent=heightText(1000*high);
  document.querySelectorAll('[data-band]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.band===low+','+high));
- if(selectedZ!==null&&(selectedZ<low*1000||selectedZ>high*1000)){selected=null;selectedZ=null}
+ if(selectedZ!==null)selectedZ=clamp(selectedZ,low*1000,high*1000);
  colors();probe();refresh(true);
 }
 function initCloudUI(){

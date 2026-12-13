@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>风域 · 全球三维风场 v3.1</title>
+<title>风域 · 全球三维风场 v3.2</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,6 +13,15 @@
 <canvas id="flow"></canvas>
 <canvas id="highlight"></canvas>
 <canvas id="labels"></canvas>
+<div id="axisOverlay" hidden aria-hidden="true">
+<svg width="100%" height="100%">
+  <path id="axisDrop" stroke="#cee5fc" stroke-dasharray="3 5"/>
+  <ellipse id="axisFoot" rx="5" ry="3" fill="#071525" stroke="#cee5fc"/>
+  <g id="axisHandles"></g>
+  <circle id="axisOrigin" r="8" fill="#08182c" stroke="#fff" stroke-width="2"/>
+  <circle id="axisDot" r="3" fill="#64ecdc"/>
+</svg>
+</div>
 </main>
 <div id="pressureTip" hidden></div>
 <header>
@@ -27,6 +36,10 @@
 </nav>
 <section class="glass" id="probe" hidden>
 <div class="coords"><b id="coord"></b><button title="关闭查询" aria-label="关闭查询" data-i="x" id="close"></button></div>
+<section id="probeControls" aria-label="三维取值坐标" hidden>
+<div id="probeSliders"></div>
+<button id="probeCenter" hidden>选点已在区域外 · 回到选点</button>
+</section>
 <div id="readout"></div>
 </section>
 <aside>
@@ -76,6 +89,7 @@
 <p>拖动旋转，滚轮或双指缩放。点击任意位置，查看风速、来向和气压，还能沿高度剖面切换图层。点左侧定位键回到亚洲。</p>
 <p>全球视图下，将鼠标移到等压线上，可以高亮曲线并读取气压（hPa）。线上的数字也以 hPa 为单位。</p>
 <p>三维粒子云以选点或球心为中心。左键旋转，按住鼠标中键拖动可平移区域，也可按 Shift 加左键拖动。滚轮调整地理范围。使用高度上下限查看任意区间。点粒子查询所在高度的风，点底图查询近地面风。底图等压线表示海平面气压。</p>
+<p>点到粒子与底图之外的云内空隙时，以视线穿过云体的中点取值。三维选点后，拖动点旁的 X（经度）、Y（纬度）、Z（高度）手柄，每次只改变一个坐标。轴正对视线时改用取值面板的滑杆，方向键可微调。也可直接输入数字后按回车，东经、北纬为正，西经、南纬为负。高度单位为 km，0 表示近地面。定位步长 0.01° / 0.01 km，原始气象网格为 1°。</p>
 <h3>怎样读图</h3>
 <p>粒子亮端为去向，水平风向读数按来向表示。左下角色标可切换 m/s、km/h、kt。高度同时显示公里和英尺，0.01 km / 33 ft 为离地 10 米，其余为近似海拔。高度轴按所选范围放大。</p>
 <p>在三维粒子云中切换「垂直速度」配色，蓝色为下沉，暖色为上升。灰色表示缺少垂直数据，粒子仅水平移动。「垂直运动」单独控制升降，不改变读数。色标外的速度使用端点色。</p>
@@ -88,5 +102,6 @@
 <script src="pressure.js"></script>
 <script src="vertical.js"></script>
 <script src="volume.js"></script>
+<script src="probe.js"></script>
 <script src="app.js"></script>
 </body></html>

@@ -4,10 +4,12 @@
   <p><strong>Follow a jet stream around the globe, then turn it sideways.</strong></p>
   <p>Explore winds from 10 m above ground to 50 km above sea level in a single offline HTML file.</p>
   <p>
+    <a href="https://silverscrps.github.io/WindAtlas/"><b>Live demo</b></a>　·
     <a href="dist/WindAtlas.zip?raw=true"><b>Download WindAtlas ↓</b></a>　·
     <a href="#first-flight">Quick start</a>　·
     <a href="wind/README.md">Methods (中文)</a>　·
     <a href="README.md">简体中文</a>　·
+    <a href="CHANGELOG.md">Changelog</a>　·
     <a href="LICENSE">MIT</a>
   </p>
   <img src="docs/images/globe.png" width="100%" alt="A band of strong winds at 11 km crosses eastern China and Japan, with labeled isobars tracing its path.">
@@ -35,6 +37,7 @@ Download [WindAtlas.zip](dist/WindAtlas.zip?raw=true) (about 12 MB), extract it 
 | Pan in 3D | Drag with the middle button or hold <kbd>Shift</kbd> and drag with the left button |
 | Change altitude | Use <kbd>↑</kbd> and <kbd>↓</kbd> for 12 globe levels. In 3D, drag the upper and lower limits |
 | Change units | Select m/s, km/h or kt on the bottom-left scale. Altitudes use km and ft, and vertical velocity also shows ft/min |
+| Refine a 3D sample | Select a point and drag X (longitude), Y (latitude) or Z (altitude). Use the panel sliders, arrow keys or numeric fields for precision |
 | Tune density | Choose 25–200% in 3D. The default is 40%. On small screens, open settings at the top right |
 
 ## What moves a particle?
