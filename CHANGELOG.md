@@ -1,5 +1,16 @@
 # 更新日志 · Changelog
 
+## [3.5.0](https://github.com/SilverScrps/WindAtlas/releases/tag/v3.5.0) · 2026-12-13
+
+- **低空加密**　全球地形和海拔 9 km 以下风场使用 GFS 0.25° 网格。9–10 km 平滑混合两套网格的风分量和气压，10–50 km 沿用 1° 数据。
+- **三维地形**　山体和粒子共用海拔轴，可同步调节垂直放大倍数。地形遮挡背后的粒子。
+- **任意两点剖面**　在地图上选取两点或输入经纬度，沿大圆路径查看地形、水平风速、沿线风和垂直速度。
+- **WebGL 2**　加速全球风速着色、地形和粒子尾迹绘制，支持自动回退和手动切换至 Canvas 2D。
+
+### What’s new since v3.2
+
+Explore winds over 3D terrain or draw a vertical section between any two points. Compare the 0.25° and 1° GFS grids along the same route. Wind components blend smoothly from 9 to 10 km above sea level. The original 1° grid continues to 50 km. WebGL 2 accelerates rendering with a Canvas 2D fallback.
+
 ## [3.2.0](https://github.com/SilverScrps/WindAtlas/releases/tag/v3.2.0) · 2026-12-13
 
 ### 新增 · Added

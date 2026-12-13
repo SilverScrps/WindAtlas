@@ -1,3 +1,4 @@
 * text=auto
 wind/earth.js -diff linguist-generated=true
 wind/weather.js -diff linguist-generated=true
+wind/low-grid.js -diff linguist-generated=true

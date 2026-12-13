@@ -29,7 +29,7 @@ function unpack(raw){const bytes=atob(raw),a=new Uint8Array(bytes.length);for(le
 const data=unpack(rawWind),coast=unpack(shores),fields=meta.heights.map((h,i)=>{
  const [u,v,p]=[0,1,2].map(j=>data.subarray((i*3+j)*N,(i*3+j+1)*N)),sc=meta.scales[i];
  const sort=p.slice().sort(), start=sort.findIndex(n=>n!==-32768),med=sort[(start+N)>>1]/sc;
- return {u,v,p,sc,med,name:heightText(h),interval:[5,5,5,5,5,5,5,3,2,0.5,0.2,0.05][i]};
+ return {factor:1,u,v,p,sc,med,name:heightText(h),interval:[5,5,5,5,5,5,5,3,2,0.5,0.2,0.05][i]};
 });
 const map=$('map'),ctx=map.getContext('2d'),ink=$('labels').getContext('2d'),flow=$('flow').getContext('2d');
 let W,H,cx,cy,R,baseR,dpr,compact,relief,mode=0,level=6,lon=112,lat=30,zoom=1,pitch=21,yaw=-17,stackZoom=1;
@@ -53,15 +53,16 @@ function colors(){
  prepareCloudColors();showLiftScale();
 }
 function sample(f,x,y,out){
- x-=360*Math.floor(x/360);y=clamp(90-y,0,179.999999);
- let j=x|0,k=y|0,a=j+360*k,b=j===359?a-359:a+1;
+ const factor=f.factor,w=360*factor;
+ x=(x-360*Math.floor(x/360))*factor;y=clamp((90-y)*factor,0,180*factor-1e-6);
+ let j=x|0,k=y|0,a=j+w*k,b=j===w-1?a-w+1:a+1;
  x-=j;y-=k;
  const q=(1-x)*(1-y),r=x*(1-y),s=(1-x)*y,t=x*y;
  const u=f.u,v=f.v,p=f.p;
- if(u[a]===-32768||u[b]===-32768||u[a+360]===-32768||u[b+360]===-32768)return false;
- out[0]=(q*u[a]+r*u[b]+s*u[a+360]+t*u[b+360])*.1;
- out[1]=(q*v[a]+r*v[b]+s*v[a+360]+t*v[b+360])*.1;
- if(out.length===3)out[2]=(q*p[a]+r*p[b]+s*p[a+360]+t*p[b+360])/f.sc;
+ if(u[a]===-32768||u[b]===-32768||u[a+w]===-32768||u[b+w]===-32768)return false;
+ out[0]=(q*u[a]+r*u[b]+s*u[a+w]+t*u[b+w])*.1;
+ out[1]=(q*v[a]+r*v[b]+s*v[a+w]+t*v[b+w])*.1;
+ if(out.length===3)out[2]=(q*p[a]+r*p[b]+s*p[a+w]+t*p[b+w])/f.sc;
  return true;
 }
 const uv=[0,0];
@@ -88,25 +89,29 @@ function inverse(px,py){
  return [wrap(lon+Math.atan2(x,z*cl-y*sl)/D),Math.asin(clamp(z*sl+y*cl,-1,1))/D];
 }
 function globeTexture(){
- const f=fields[level],res=fast?Math.min(.68,430/baseR):Math.min(dpr,1.7);
- const x0=Math.floor(Math.max(0,cx-R)),y0=Math.floor(Math.max(0,cy-R)),w=Math.ceil((Math.min(W,cx+R)-x0)*res),h=Math.ceil((Math.min(H,cy+R)-y0)*res);
- if(surface.width!==w||surface.height!==h||!surface.pixels){
-  surface.width=w;surface.height=h;surface.pixels=surfaceCtx.createImageData(w,h);
- }else surface.pixels.data.fill(0);
- const img=surface.pixels,buf=img.data;
- for(let j=0,n=0;j<h;j++){
-  const y=(cy-y0-(j+.5)/res)/R;
-  for(let i=0;i<w;i++,n+=4){
-   const x=(x0-cx+(i+.5)/res)/R,r=1-x*x-y*y;
-   if(r<0)continue;
-   const z=Math.sqrt(r);
-   pixel(f,wrap(lon+Math.atan2(x,z*cl-y*sl)/D),Math.asin(clamp(y*cl+z*sl,-1,1))/D,buf,n,z);
+ if(volumeGL)volumeGL.drawGlobe();
+ else{
+  const f=fields[level],res=fast?Math.min(.68,430/baseR):Math.min(dpr,1.7);
+  const x0=Math.floor(Math.max(0,cx-R)),y0=Math.floor(Math.max(0,cy-R)),w=Math.ceil((Math.min(W,cx+R)-x0)*res),h=Math.ceil((Math.min(H,cy+R)-y0)*res);
+  if(surface.width!==w||surface.height!==h||!surface.pixels){
+   surface.width=w;surface.height=h;surface.pixels=surfaceCtx.createImageData(w,h);
+  }else surface.pixels.data.fill(0);
+  const img=surface.pixels,buf=img.data;
+  for(let j=0,n=0;j<h;j++){
+   const y=(cy-y0-(j+.5)/res)/R;
+   for(let i=0;i<w;i++,n+=4){
+    const x=(x0-cx+(i+.5)/res)/R,r=1-x*x-y*y;
+    if(r<0)continue;
+    const z=Math.sqrt(r);
+    pixel(f,wrap(lon+Math.atan2(x,z*cl-y*sl)/D),Math.asin(clamp(y*cl+z*sl,-1,1))/D,buf,n,z);
+   }
   }
+  surfaceCtx.putImageData(img,0,0);
+  ctx.drawImage(surface,x0,y0,w/res,h/res);
  }
- surfaceCtx.putImageData(img,0,0);
  const haze=ctx.createRadialGradient(cx,cy,R*.99,cx,cy,R*1.29);
  for(const [p,c] of [[0,'#77d8ffcc'],[.055,'#419dfa77'],[.16,'#2375fd33'],[.45,'#1765c312'],[1,'#185aba00']])haze.addColorStop(p,c);
- ctx.fillStyle=haze;ctx.fillRect(0,0,W,H);ctx.drawImage(surface,x0,y0,w/res,h/res);
+ ctx.fillStyle=haze;ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.moveTo(cx+R,cy);ctx.arc(cx,cy,R,0,2*Math.PI);ctx.clip("evenodd");ctx.fillRect(0,0,W,H);ctx.restore();
  ctx.beginPath();ctx.arc(cx,cy,R,0,2*Math.PI);ctx.strokeStyle='#9eeaffbf';ctx.lineWidth=1.3;ctx.stroke();
 }
 function linework(g,pr,lev,stacked=false){
@@ -236,7 +241,7 @@ function resize(){
  const top=document.querySelector('header').offsetHeight;
  cx=compact?W/2:W*.5-58;cy=compact?(H+27)/2:(H+top-68)/2;
  baseR=Math.min(compact?W*.465:Math.min(cx-66,W-cx-283),compact?Math.max(90,(H-170)/2):(H-top-133)/2);
- for(const el of document.querySelectorAll('canvas')){el.width=W*dpr;el.height=H*dpr;el.getContext('2d').scale(dpr,dpr)}
+ for(const el of document.querySelectorAll('#scene canvas')){el.width=W*dpr;el.height=H*dpr;if(el.id!=='volumeGL')el.getContext('2d').scale(dpr,dpr)}
  stars();refresh(true);
 }
 let reseed=true;
@@ -247,12 +252,12 @@ function refresh(reset=false,drag=false){
 function render(){
  clearHighlight();ctx.clearRect(0,0,W,H);R=baseR*zoom;sl=Math.sin(lat*D);cl=Math.cos(lat*D);
  if(!mode){globeTexture();if(!fast)linework(ctx,project,level);drawNames()}
- else volumeBase();
+ else{if(volumeGL)flow.clearRect(0,0,W,H);volumeBase()}
  if(reseed&&opts.particles){if(mode)initCloud();else initFlow()}
  reseed=false;dirty=false;
 }
 function frame(t){
- if(ready&&(dirty||playing&&opts.particles&&t-clock>=30)){
+ if(ready&&!$('slice').open&&(dirty||playing&&opts.particles&&t-clock>=(mode&&volumeGL?14:30))){
   const dt=playing?clamp((t-clock)/33,0,2)*rate:0;
   if(dirty)render();
   if(mode)cloudFrame(dt);else lines(dt);clock=t;
@@ -284,9 +289,13 @@ function probe(){
  const probeZ=atHeight?selectedZ:meta.heights[level];
  if(atHeight?volumeWind(x,y,selectedZ,wind):sample(fields[level],x,y,wind)){
   const [u,v,p]=wind,speed=Math.hypot(u,v),bearing=Math.round(Math.atan2(-u,-v)/D+360)%360,dir=['北','东北','东','东南','南','西南','西','西北'][Math.round(bearing/45)%8];
-  html='<div class="alt">'+(atHeight||level?'':'离地 ')+heightText(probeZ)+'</div>'+'<strong>'+(speed*unit).toFixed(1)+'</strong> '+$('unit').value+' <small>水平风速</small>'+
+  html='<div class="alt">'+(atHeight||level?'':'离地 ')+heightText(probeZ)+'<small class="probeGrid">'+(activeLow&&probeZ<10000?(probeZ<=9000?'0.25°':'过渡层'):'1°')+'</small></div>'+'<strong>'+(speed*unit).toFixed(1)+'</strong> '+$('unit').value+' <small>水平风速</small>'+
    '<p>风向<span>'+(speed<.1?'静风':dir+'风 · '+bearing+'°')+'</span></p><p>'+(atHeight||level?'气压':'海平面气压')+'<span>'+fmt(p)+' hPa</span></p>'+liftReading(atHeight||level?verticalAt(x,y,probeZ):NaN);
  }else html='<div class="alt">'+heightText(probeZ)+'</div><p>此高度受地形遮挡，请调高取值高度</p>';
+ if(mode){
+  const ground=elevation(x,y),agl=atHeight?probeZ-ground:10;
+  html+='<div class="groundInfo">地形 '+km(ground)+' · '+(agl>=0?'离地 '+km(agl):'地形以下')+'</div>';
+ }
  const profile=fields.map(f=>sample(f,x,y,wind)?Math.hypot(wind[0],wind[1]):null);
  const peak=Math.max(...profile,1);
  $('readout').innerHTML=html+'<b>水平风速剖面　由低到高</b><div class="profile">'+profile.map((s,i)=>{
@@ -312,6 +321,7 @@ function magnify(factor){
  refresh(false,true);
 }
 function reset(){
+ $('heightScale').value=100;
  zoom=stackZoom=1;lon=112;lat=30;pitch=21;yaw=-17;selected=null;selectedZ=null;probe();refresh(true);
 }
 function pick(x,y){
@@ -386,20 +396,23 @@ if(!document.fullscreenEnabled)$('full').hidden=true;
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 document.onfullscreenchange=()=>{$('full').innerHTML=icon(document.fullscreenElement?'exit':'full',21);$('full').title=document.fullscreenElement?'退出全屏':'全屏'};
 document.onkeydown=e=>{
- if($('about').open||['INPUT','SELECT'].includes(e.target.tagName))return;
+ if($('slice').open||$('about').open||['INPUT','SELECT'].includes(e.target.tagName))return;
  if(mode&&!selected&&e.key.startsWith('Arrow'))return;
  if(e.key==='Escape'){$('close').click();document.querySelector('aside').classList.remove('open')}
  if(e.key==='ArrowUp'||e.key==='ArrowDown')choose(clamp(level+(e.key==='ArrowUp'?1:-1),0,fields.length-1));
  if(e.code==='Space'&&e.target===document.body){e.preventDefault();$('play').click()}
 };
 $('stamp').textContent=new Date(Date.parse(meta.time)+8*3600e3).toISOString().slice(0,16).replace('T',' ');
-$('date').textContent='NOAA GFS 全球分析场 · '+$('stamp').textContent+'（北京时间）。水平网格 1° × 1°，离线快照，不会自动更新。';
+$('date').textContent='NOAA GFS 全球分析场 · '+$('stamp').textContent+'（北京时间）。离线快照，不会自动更新。';
 $('source').href=meta.url;
+$('sourceLow').href=meta.url.replace('1p00','0p25');
+$('resolution').onclick=$('sliceResolution').onclick=()=>setResolution(!activeLow);
+initSection();
 initProbeControls();
 const reliefImage=new Image();
 reliefImage.onload=()=>{
  const c=document.createElement('canvas'),g=c.getContext('2d');c.width=4320;c.height=2160;g.drawImage(reliefImage,0,0);relief=g.getImageData(0,0,c.width,c.height).data;
- prepareVertical();initCloudUI();choose(level);resize();ready=true;$('loading').hidden=true;requestAnimationFrame(frame);
+ prepareVertical();initCloudUI();initGrids();initRenderer();choose(level);resize();ready=true;$('sectionOpen').disabled=false;$('loading').hidden=true;requestAnimationFrame(frame);
 };
 reliefImage.src=reliefURL;
 window.addEventListener('resize',resize);

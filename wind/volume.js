@@ -7,17 +7,19 @@ const volumePalette=['#366cda','#2ea5ff','#20e6f2','#33ebbd','#94f365','#f5ea50'
 function initVolumeData(){
  const off=fields.length*3*N;
  terrain=data.subarray(off,off+N);
+ ground.maxHeight=terrain.reduce((a,b)=>Math.max(a,b),0);
  surfaceP=data.subarray(off+N,off+2*N);
 }
 const cornersUV=new Float64Array(12);
-function columnWind(index,z,k,out,offset,withPressure){
+function columnWind(grid,index,z,k,out,offset,withPressure){
+ const {terrain,surfaceP,fields,heights}=grid;
  const ground=terrain[index]+10;
  if(z<ground)return false;
  const high=fields[k];
  if(!high||high.u[index]===-32768)return false;
  const bottom=k===1||fields[k-1].u[index]===-32768;
- const low=fields[bottom?0:k-1],bottomZ=bottom?ground:meta.heights[k-1];
- const w=(z-bottomZ)/(meta.heights[k]-bottomZ||1);
+ const low=fields[bottom?0:k-1],bottomZ=bottom?ground:heights[k-1];
+ const w=(z-bottomZ)/(heights[k]-bottomZ||1);
  out[offset]=.1*((1-w)*low.u[index]+w*high.u[index]);
  out[offset+1]=.1*((1-w)*low.v[index]+w*high.v[index]);
  if(withPressure){
@@ -26,16 +28,28 @@ function columnWind(index,z,k,out,offset,withPressure){
  }
  return true;
 }
-function volumeWind(lng,latitude,z,out){
- const x=lng-360*Math.floor(lng/360),y=clamp(90-latitude,0,179.999999);
- const i=x|0,j=y|0,a=j*360+i,b=i===359?a-359:a+1;
+function gridWind(grid,lng,latitude,z,out){
+ const r=grid.factor,w=360*r;
+ const x=(lng-360*Math.floor(lng/360))*r,y=clamp((90-latitude)*r,0,w/2-1e-6);
+ const i=x|0,j=y|0,a=j*w+i,b=i===w-1?a-w+1:a+1;
  let k=1;
- while(k<fields.length-1&&meta.heights[k]<z)k++;
- const p=out.length===3,c=cornersUV;
- if(!columnWind(a,z,k,c,0,p)||!columnWind(b,z,k,c,3,p)||
-    !columnWind(a+360,z,k,c,6,p)||!columnWind(b+360,z,k,c,9,p))return false;
- const l=x-i,t=y-j;
+ while(k<grid.heights.length-1&&grid.heights[k]<z)k++;
+ const p=out.length===3,c=cornersUV,l=x-i,t=y-j;
+ if(!columnWind(grid,a,z,k,c,0,p)||(l&&!columnWind(grid,b,z,k,c,3,p))||
+    (t&&!columnWind(grid,a+w,z,k,c,6,p))||(l&&t&&!columnWind(grid,b+w,z,k,c,9,p)))return false;
  for(let m=0;m<out.length;m++)out[m]=(1-t)*(c[m]*(1-l)+c[m+3]*l)+t*(c[m+6]*(1-l)+c[m+9]*l);
+ return true;
+}
+// Blend vectors, never bearings. Both sources are sampled at the same MSL height.
+const blendUV=[0,0],blendUVP=[0,0,0];
+function volumeWind(lng,latitude,z,out){
+ if(!activeLow||z>=10000)return gridWind(coarseGrid,lng,latitude,z,out);
+ if(!gridWind(activeLow,lng,latitude,z,out))return false;
+ if(z<=9000)return true;
+ const other=out.length===3?blendUVP:blendUV;
+ if(!gridWind(coarseGrid,lng,latitude,z,other))return false;
+ const t=lowWeight(z);
+ for(let i=0;i<out.length;i++)out[i]=other[i]+(out[i]-other[i])*t;
  return true;
 }
 function volumeLayout(){
@@ -50,10 +64,21 @@ function volumeLayout(){
  const right=compact?16:310;
  ox=(W+left-right)/2;oy=(H+top-bottom)/2;
  const availableW=Math.max(160,W-left-right),availableH=Math.max(150,H-top-bottom);
- const aspect=.57,vertical=compact&&H>W?.94:.49;
+ // Local equirectangular scale at the middle parallel. The default view
+ // exaggerates the shared Z axis for readability across continental domains.
+ const metres=span*degreeMetres*Math.cos(areaY*D);
+ const aspect=range*degreeMetres/metres;
+ const ratio=+$('heightScale').value/100;
+ const vertical=Math.max(1,aspect)*(compact&&H>W?.88:.49)*ratio;
  const size=Math.min(availableW/(Math.abs(ca)+aspect*Math.abs(sa)+.1),
    availableH/(sp*(Math.abs(sa)+aspect*Math.abs(ca))+cp*vertical+.07));
- dx=size;dy=size*aspect;dz=Math.min(availableH*.76,size*vertical);
+ dx=size;dy=size*aspect;dz=size*vertical;
+ const natural=dx*(upper-lower)*1000/metres;
+ const factor='×'+Math.round(dz/natural).toLocaleString('en-US');
+ const note='1∶1 时高度'+(natural<.1?'不足 0.1':'约 '+natural.toFixed(1))+' px';
+ if($('scaleValue').textContent!==factor)$('scaleValue').textContent=factor;
+ if($('scaleNote').textContent!==note)$('scaleNote').textContent=note;
+ $('heightScale').setAttribute('aria-valuetext','垂直放大 '+factor);
  scale=dy/range;lonScale=dx/span;
 }
 function volPoint(u,v,h){
@@ -63,12 +88,6 @@ function volPoint(u,v,h){
 function volGeo(x,y,z){
  const u=wrap(x-areaX)*lonScale,v=(areaY-y)*scale,h=((z*.001-lower)/(upper-lower)-.5)*dz;
  return volPoint(u,v,h);
-}
-function baseInverse(x,y){
- if(sp<.04)return null;
- const a=x-ox,b=(y-oy-dz*.5*cp)/sp;
- const u=a*ca+b*sa,v=b*ca-a*sa;
- return Math.abs(u)<=dx/2&&Math.abs(v)<=dy/2?[wrap(areaX+u/lonScale),areaY-v/scale]:null;
 }
 function volumeBase(){
  $('side').setAttribute('aria-pressed',pitch===0);
@@ -83,16 +102,10 @@ function volumeBase(){
   for(const a of arr.slice(1))g.lineTo(a[0],a[1]);g.closePath();
  }
  ctx.save();
- outline(ctx,base);ctx.fillStyle='#0a2037';ctx.fill();
- ctx.save();ctx.clip();
- const pr=(x,y)=>{
-  const u=wrap(x-areaX)*lonScale,v=(areaY-y)*scale;
-  const a=volPoint(u,v,-dz/2);
-  a[2]=Math.abs(u)<=dx*.53&&Math.abs(v)<=dy*.54?1:0;return a;
- };
+ paintTerrain();
+ const pr=onTerrain;
  if(sp>.02)linework(ctx,pr,0,true);
  const groundLines=opts.pressure&&sp>.12?pressurePaths(ctx,fields[0],pr,true):[];
- ctx.restore();
  ctx.lineWidth=1;ctx.strokeStyle='#8bdeff85';outline(ctx,base);ctx.stroke();
  ctx.strokeStyle='#77bcdf46';outline(ctx,top);ctx.stroke();
  ctx.setLineDash([4,5]);
@@ -105,7 +118,7 @@ function volumeBase(){
   ctx.save();ctx.font='12px sans-serif';ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='#061830';ctx.fillStyle='#e0f2ff';ctx.textAlign='center';
   for(const [name,x,y] of stations){
    if(Math.abs(wrap(x-areaX))>span*.46||Math.abs(y-areaY)>range*.46)continue;
-   const [a,b]=pr(x,y);
+   const [a,b,visible]=pr(x,y);if(!visible)continue;
    if(placed.some(o=>Math.abs(a-o[0])<70&&Math.abs(b-o[1])<28))continue;
    ctx.beginPath();ctx.arc(a,b,2,0,7);ctx.fill();ctx.strokeText(name,a,b-6);ctx.fillText(name,a,b-6);placed.push([a,b-6,27,10]);
   }
@@ -113,7 +126,7 @@ function volumeBase(){
  }
  if(groundLines.length)labelIsobars(ctx,groundLines,placed,true);
  // The frame and vertical ruler provide depth cues without horizontal slices.
- if(cp>.2){
+ if(dz*cp>45){
   const [x,y]=base.reduce((a,b)=>a[0]>b[0]?a:b);
   ink.save();ink.font='12px Arial';ink.textBaseline='middle';
   const steps=clamp(Math.floor(dz*cp/53),1,5);
@@ -170,23 +183,27 @@ function syncDomain(){
   if(!volumeWind(p.x,p.y,p.z,uv))spawn(p,true);
  }
 }
-const cloudColors=[];
+const cloudColors=[],cloudRGB=[],liftRGB=[];
 function prepareCloudColors(){
+ if(!liftRGB.length)for(const c of liftLut)liftRGB.push(c.match(/\d+/g).map(v=>v/255));
  for(let i=0;i<40;i++){
   const index=3*Math.min(2000,Math.round((i+.5)/40*maxSpeed*20));
+  cloudRGB[i]=[lut[index]/255,lut[index+1]/255,lut[index+2]/255];
   cloudColors[i]='rgb('+lut[index]+','+lut[index+1]+','+lut[index+2]+')';
  }
 }
 function cloudFrame(dt){
- flow.clearRect(0,0,W,H);
- if(!opts.particles)return;
+ if(!volumeGL)flow.clearRect(0,0,W,H);
+ if(!opts.particles){if(volumeGL)volumeGL.draw(0,1);return}
  const size=clamp(dx/810,.65,1.35);
  // Convert the accelerated display interval to model seconds. A narrow height
  // range slows all three components together, preserving their physical ratio.
  const seconds=.034*size*degreeMetres/lonScale*Math.min(1,Math.sqrt((upper-lower)/8));
  const nx=1000*(upper-lower),drawn=volumeParticles.length;
  const bins=verticalColors?82:40,depthSteps=4;
- const batches=new Array(bins*depthSteps);
+ const batches=volumeGL?null:new Array(bins*depthSteps);
+ const vertices=volumeGL?.begin(drawn);
+ let n=0;
  const showLift=opts.vertical||verticalColors,step=seconds*dt;
  for(let i=0;i<drawn;i++){
   const p=volumeParticles[i];
@@ -209,17 +226,33 @@ function cloudFrame(dt){
   const height=((p.z-lower*1000)/nx-.5)*dz;
   const dist=x*sa+y*ca,depth=dist*cp+height*sp;
   const a=ox+x*ca-y*sa,b=oy+dist*sp-height*cp;
+  if((!volumeGL&&depth<groundDepth(a,b))||p.z<elevation(p.x,p.y))continue;
+  p.depth=depth;
   p.sx=a;p.sy=b;p.visible=true;p.speed=speed;p.wz=wz;
   const fade=Math.min(1,p.age/10,(p.end-p.age)/12);
   const light=clamp((.57+depth/dx*.94)*p.bright*fade,0,.9999);
   const color=verticalColors?(Number.isFinite(wz)?clamp(Math.round(wz/liftLimit*40)+40,0,80):81):Math.min(39,speed/maxSpeed*40|0);
+  if(vertices){
+   const rgb=verticalColors?liftRGB[color]:cloudRGB[color];
+   vertices[n++]=wrap(p.x-areaX);vertices[n++]=areaY-p.y;vertices[n++]=height/dz;
+   vertices[n++]=east*seconds*7.7;vertices[n++]=-north*seconds*7.7;
+   vertices[n++]=lift*seconds*7.7/nx;
+   vertices[n++]=rgb[0];vertices[n++]=rgb[1];vertices[n++]=rgb[2];vertices[n++]=light;
+   continue;
+  }
   const key=(light*depthSteps|0)*bins+color;
   const group=batches[key]??=[new Path2D(),new Path2D()];
   const ax=(u*ca-v*sa)*7.7,ay=((u*sa+v*ca)*sp-lift*seconds*dz/nx*cp)*7.7;
-  const tail=Math.min(1,36/(Math.sqrt(ax*ax+ay*ay)||1));
+  let tail=Math.min(1,36/(Math.sqrt(ax*ax+ay*ay)||1));
+  const backDepth=((u*sa+v*ca)*cp+lift*seconds*dz/nx*sp)*7.7;
+  for(let k=1;k<=4;k++){
+   const t=tail*k/4;
+   if(depth-t*backDepth<groundDepth(a-ax*t,b-ay*t)){tail*=.25*(k-1);break}
+  }
   group[0].moveTo(a-ax*tail,b-ay*tail);group[0].lineTo(a+.04,b);
   group[1].moveTo(a-ax*tail*.24,b-ay*tail*.24);group[1].lineTo(a+.03,b);
  }
+ if(volumeGL){volumeGL.draw(n/10,size);return}
  flow.save();flow.lineCap='round';
  flow.globalCompositeOperation='lighter';
  for(let i=0;i<batches.length;i++){
@@ -260,9 +293,9 @@ function pickCloud(x,y){
  if(opts.particles)for(const p of volumeParticles){
   if(!p.visible)continue;
   const d=(p.sx-x)**2+(p.sy-y)**2;
-  if(d<best){best=d;hit=p}
+  if(d<best&&(!volumeGL||p.depth>=meshDepth(p.sx,p.sy))){best=d;hit=p}
  }
- selected=hit?[hit.x,hit.y]:baseInverse(x,y);
+ selected=hit?[hit.x,hit.y]:groundPick(x,y);
  selectedZ=hit?hit.z:null;
  if(!hit&&selected)level=0;
  if(!selected){
@@ -281,6 +314,9 @@ function setBand(low,high){
 }
 function initCloudUI(){
  initVolumeData();
+ $('plateau').onclick=plateauView;
+ $('heightScale').oninput=()=>refresh();
+ $('fitHeight').onclick=()=>{$('heightScale').value=100;refresh()};
  $('byWind').onclick=()=>setLiftColor(false);
  $('byLift').onclick=()=>setLiftColor(true);
  $('lower').oninput=e=>setBand(Math.min(+e.target.value,upper-1),upper);

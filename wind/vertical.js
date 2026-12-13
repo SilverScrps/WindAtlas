@@ -17,9 +17,10 @@ function prepareVertical(){
   });
   liftLut.push('rgb('+rgb.join(',')+')');
  }
- liftLut.push('#747b86');
+ liftLut.push('rgb(116,123,134)');
 }
-function liftColumn(index,z){
+function liftColumn(grid,index,z){
+ const {heightCount,verticalHeights,verticalWind,wScale}=grid;
  // Zero entries precede the first pressure surface above the terrain.
  let lo=index*heightCount,hi=lo+heightCount-1;
  if(z>verticalHeights[hi]||z<verticalHeights[lo]||z<=0)return NaN;
@@ -28,19 +29,27 @@ function liftColumn(index,z){
   if(verticalHeights[mid]<z)lo=mid;else hi=mid;
  }
  const a=verticalHeights[lo],b=verticalHeights[hi];
- if(z===b)return verticalWind[hi]*.0001;
+ if(z===b)return verticalWind[hi]/wScale;
  if(!a||a===b)return NaN;
- return (verticalWind[lo]+(verticalWind[hi]-verticalWind[lo])*(z-a)/(b-a))*.0001;
+ return (verticalWind[lo]+(verticalWind[hi]-verticalWind[lo])*(z-a)/(b-a))/wScale;
 }
-function verticalAt(lng,latitude,z){
- const x=lng-360*Math.floor(lng/360),y=clamp(90-latitude,0,179.999999);
- const i=x|0,j=y|0,a=j*360+i,b=i===359?a-359:a+1,l=x-i,t=y-j;
+function gridLift(grid,lng,latitude,z){
+ const r=grid.factor,w=360*r;
+ const x=(lng-360*Math.floor(lng/360))*r,y=clamp((90-latitude)*r,0,w/2-1e-6);
+ const i=x|0,j=y|0,a=j*w+i,b=i===w-1?a-w+1:a+1,l=x-i,t=y-j;
  // Never borrow below-ground winds or extrapolate across the lowest valid level.
- const nw=liftColumn(a,z),ne=l?liftColumn(b,z):nw;
+ const nw=liftColumn(grid,a,z),ne=l?liftColumn(grid,b,z):nw;
  const top=nw+(ne-nw)*l;
  if(!t)return top;
- const sw=liftColumn(a+360,z),se=l?liftColumn(b+360,z):sw;
+ const sw=liftColumn(grid,a+w,z),se=l?liftColumn(grid,b+w,z):sw;
  return top+(sw+(se-sw)*l-top)*t;
+}
+function verticalAt(lng,latitude,z){
+ if(!activeLow||z>=10000)return gridLift(coarseGrid,lng,latitude,z);
+ const fine=gridLift(activeLow,lng,latitude,z);
+ if(z<=9000)return fine;
+ const coarse=gridLift(coarseGrid,lng,latitude,z);
+ return coarse+(fine-coarse)*lowWeight(z);
 }
 function showLiftScale(){
  const show=mode&&verticalColors;

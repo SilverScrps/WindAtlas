@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>风域 · 全球三维风场 v3.2</title>
+<title>风域 · 全球三维风场 v3.5</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="scene">
 <canvas id="stars"></canvas>
+<canvas id="volumeGL" hidden aria-hidden="true"></canvas>
 <canvas id="map" aria-label="三维风场，拖动旋转，滚轮缩放，点击查询"></canvas>
 <canvas id="flow"></canvas>
 <canvas id="highlight"></canvas>
@@ -26,6 +27,7 @@
 <div id="pressureTip" hidden></div>
 <header>
 <div class="brand"><svg width="40" height="40" viewBox="0 0 42 42" fill="none" aria-hidden="true"><defs><linearGradient id="logo" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#96fff1"/><stop offset="1" stop-color="#28bce4"/></linearGradient></defs><g fill="url(#logo)"><path d="M2 19C7 9 13 4 21 4c6 0 11 3 14 7C20 3 14 21 2 19Z"/><path d="M1 23C16 23 20 6 35 14l5 4C24 14 17 35 1 23Z"/><path d="M6 30c13 5 21-12 35-8C28 23 21 45 6 30Z"/><path d="M15 37c11 0 17-11 24-11-4 9-15 15-24 11Z"/></g></svg><h1>风域</h1><span>全球三维风场</span></div>
+<button id="resolution" disabled aria-pressed="false" title="正在加载低空数据"><span>低空</span> <b>加载中</b></button>
 <div class="meta"><span class="source"><i></i>GFS</span><time id="stamp"></time><em>UTC+8</em></div>
 <button id="info" title="数据说明与操作指南" data-i="info" aria-label="数据说明"></button>
 <button id="full" title="全屏" data-i="full" aria-label="全屏"></button>
@@ -33,6 +35,7 @@
 <nav class="glass">
 <button id="globe" data-i="globe" aria-pressed="true">全球视图</button>
 <button id="stack" data-i="stack" aria-pressed="false">三维粒子云</button>
+<button id="sectionOpen" disabled aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2v14h15M3 13l4-6 3 3 4-7 3 6"/></svg>垂直剖面</button>
 </nav>
 <section class="glass" id="probe" hidden>
 <div class="coords"><b id="coord"></b><button title="关闭查询" aria-label="关闭查询" data-i="x" id="close"></button></div>
@@ -44,8 +47,13 @@
 </section>
 <aside>
 <section class="glass volumeSettings">
-<div class="railTitle"><span data-i="layers">粒子云</span><small>高度范围</small></div>
-<div class="ranges">
+<div class="railTitle"><span data-i="layers">粒子云</span><select aria-label="渲染方式" id="engine"><option value="auto">自动</option><option value="gl">WebGL 2</option><option value="canvas">Canvas 2D</option></select></div>
+<div class="ranges"><button id="plateau">青藏高原 · 地形示例 ↗</button>
+<div class="scaleControl">
+<div><label for="heightScale">高度放大</label><output id="scaleValue" for="heightScale"></output><button id="fitHeight" title="恢复自动高度">自动</button></div>
+<input id="heightScale" type="range" min="40" max="160" value="100" step="5">
+<small id="scaleNote"></small>
+</div>
 <div class="colorMode" role="group" aria-label="粒子配色"><button id="byWind" aria-pressed="true">水平风速</button><button id="byLift" aria-pressed="false">垂直速度</button></div>
 <label>上限 <output id="upperText"></output><input aria-label="上限高度" id="upper" type="range" min="1" max="50" step="0.5" value="50"></label>
 <label>下限 <output id="lowerText"></output><input aria-label="下限高度" id="lower" type="range" min="0" max="49" step="0.5" value="0"></label>
@@ -82,6 +90,43 @@
 </footer>
 <button id="mobile" class="glass" data-i="layers" aria-label="高度和图层"></button>
 <div id="loading">正在绘制全球风场…</div>
+<dialog id="slice" aria-labelledby="sliceTitle">
+ <div class="sliceBar">
+  <h2 id="sliceTitle">垂直剖面</h2><span id="flightLength"></span>
+  <button id="sliceResolution" aria-pressed="false" disabled><span>低空</span> <b>1°</b></button>
+  <button id="sliceClose" aria-label="关闭剖面" data-i="x"></button>
+ </div>
+ <div class="routeSetup">
+  <div class="routeMap">
+   <canvas id="routeSurface" aria-label="全球地形图，依次点击起点和终点，拖动平移"></canvas>
+   <div class="routeZoom"><button id="routePlus" aria-label="放大路线图">+</button><button id="routeMinus" aria-label="缩小路线图">−</button><button id="routeWorld">全球</button></div>
+   <span id="locateHint"></span>
+  </div>
+  <form id="routeForm">
+   <div class="routeLine"><b>剖面路线</b>
+    <select id="examples" aria-label="示例路线"><option value="0">恒河平原 → 青藏高原</option><option value="1">青藏高原 → 四川盆地</option><option value="2">秦岭 → 武汉 → 南岭</option><option value="3">太平洋 → 安第斯山脉</option><option value="custom" disabled>自定义路线</option></select>
+   </div>
+   <div class="points">
+    <span></span><small>经度 °　东正西负</small><small>纬度 °　北正南负</small>
+    <b>A</b><input id="aLon" aria-label="A 经度" type="number" min="-180" max="180" step="any" required><input id="aLat" aria-label="A 纬度" type="number" min="-90" max="90" step="any" required>
+    <b>B</b><input id="bLon" aria-label="B 经度" type="number" min="-180" max="180" step="any" required><input id="bLat" aria-label="B 纬度" type="number" min="-90" max="90" step="any" required>
+   </div>
+   <div class="routeActions"><button type="button" id="swapAB">交换 A/B</button><button type="submit">绘制剖面</button></div>
+  </form>
+ </div>
+ <div class="plotControls">
+  <div><button id="secWind" aria-pressed="true">水平风速</button><button id="secLift" aria-pressed="false">垂直速度</button></div>
+  <select id="ceiling" aria-label="剖面高度上限"><option value="8">0–8 km</option><option value="16" selected>0–16 km</option><option value="50">0–50 km</option></select>
+  <label><input type="checkbox" id="arrows" checked>风矢量</label>
+  <div class="sliceScale"><div id="sectionBar"></div><div id="sectionTicks"></div></div>
+ </div>
+ <div id="plotBox">
+  <canvas id="plot" aria-label="沿大圆路径的垂直风场剖面"></canvas>
+  <canvas id="cross" aria-label="在剖面上滑动取值"></canvas>
+ </div>
+ <div id="sliceMetrics"></div>
+ <div id="chartNote">沿线距离为大圆距离。箭头显示沿线风和垂直风的合成方向，垂直分量放大 100 倍，仅用于显示。灰色为缺测或地形遮挡。<br><span id="chartGrid">GFS · 全高度 1°。</span>垂直速度直接取自 DZDT。</div>
+</dialog>
 <dialog id="about">
 <div class="coords"><h2>风场数据与操作</h2><button data-i="x" aria-label="关闭" onclick="this.closest('dialog').close()"></button></div>
 <p id="date"></p>
@@ -89,19 +134,28 @@
 <p>拖动旋转，滚轮或双指缩放。点击任意位置，查看风速、来向和气压，还能沿高度剖面切换图层。点左侧定位键回到亚洲。</p>
 <p>全球视图下，将鼠标移到等压线上，可以高亮曲线并读取气压（hPa）。线上的数字也以 hPa 为单位。</p>
 <p>三维粒子云以选点或球心为中心。左键旋转，按住鼠标中键拖动可平移区域，也可按 Shift 加左键拖动。滚轮调整地理范围。使用高度上下限查看任意区间。点粒子查询所在高度的风，点底图查询近地面风。底图等压线表示海平面气压。</p>
-<p>点到粒子与底图之外的云内空隙时，以视线穿过云体的中点取值。三维选点后，拖动点旁的 X（经度）、Y（纬度）、Z（高度）手柄，每次只改变一个坐标。轴正对视线时改用取值面板的滑杆，方向键可微调。也可直接输入数字后按回车，东经、北纬为正，西经、南纬为负。高度单位为 km，0 表示近地面。定位步长 0.01° / 0.01 km，原始气象网格为 1°。</p>
+<p>点到粒子与底图之外的云内空隙时，以视线穿过云体的中点取值。三维选点后，拖动点旁的 X（经度）、Y（纬度）、Z（高度）手柄，每次只改变一个坐标。轴正对视线时改用取值面板的滑杆，方向键可微调。也可直接输入数字后按回车，东经、北纬为正，西经、南纬为负。高度单位为 km，0 表示近地面。定位步长 0.01° / 0.01 km。</p>
+<h3>地形与剖面</h3>
+<p><span id="gridNote">当前使用 1° 网格，低空精细数据加载中。</span>点击顶部的低空分辨率按钮，可在相同位置对比两种网格。过渡区对东西风、南北风和垂直速度分别平滑加权。海拔以平均海平面为基准。</p>
+<p>地形来自同一时次的 GFS 模式地形。风和山体共用海拔轴，默认一起放大。水平距离按视图中心纬度换算。「高度放大」调节山体和风场共用的垂直显示比例，不影响海拔、风速或取值。1∶1 提示是当前视野下整段高度在侧视时的等比例像素长度。超出所选高度范围的地形截在上下边界，底图保留地理参考。</p>
+<p>垂直剖面中可在小地图上依次点选 A 和 B，或输入两点经纬度后绘制。沿线风以 A 到 B 为正，箭头仅放大垂直分量以便观察。图表读数与三维风场使用相同插值，不额外模拟山地效应。</p>
 <h3>怎样读图</h3>
 <p>粒子亮端为去向，水平风向读数按来向表示。左下角色标可切换 m/s、km/h、kt。高度同时显示公里和英尺，0.01 km / 33 ft 为离地 10 米，其余为近似海拔。高度轴按所选范围放大。</p>
 <p>在三维粒子云中切换「垂直速度」配色，蓝色为下沉，暖色为上升。灰色表示缺少垂直数据，粒子仅水平移动。「垂直运动」单独控制升降，不改变读数。色标外的速度使用端点色。</p>
 <p>升降取自 GFS 几何垂直速度 DZDT（wz，m/s，向上为正），用相邻有效等压面的位势高度插值。最低有效等压面以下不外推。三向速度采用同一加速时间步，动画仅演示单时次分析场，不能表示未来轨迹、局地湍流或某架飞机的实际升降。</p>
 <p>近地层等压线和气压读数采用海平面气压。其余各层按位势高度从等压面插值，风分量线性插值，气压对数插值。地形遮挡处显示灰色。右侧约值为该层有效格点的气压中位数（hPa）。</p>
-<p class="credits"><a id="source" target="_blank" rel="noopener">NOAA GFS · GRIB2 ↗</a><a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth · 地形与海岸线 ↗</a></p>
+<p class="credits"><a id="source" target="_blank" rel="noopener">GFS 1° ↗</a><a id="sourceLow" target="_blank" rel="noopener">GFS 0.25° ↗</a><a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth · 地形与海岸线 ↗</a></p>
 </dialog>
 <script src="weather.js"></script>
 <script src="earth.js"></script>
 <script src="pressure.js"></script>
 <script src="vertical.js"></script>
+<script src="webgl.js"></script>
+<script src="terrain.js"></script>
 <script src="volume.js"></script>
 <script src="probe.js"></script>
+<script src="section.js"></script>
+<script src="resolution.js"></script>
 <script src="app.js"></script>
+<script async src="low-grid.js" onerror="lowUnavailable()"></script>
 </body></html>

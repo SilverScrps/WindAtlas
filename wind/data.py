@@ -39,7 +39,9 @@ def terrain():
 
 def encode(b): return base64.b64encode(b).decode()
 
-def extract(f,date,cycle):
+def read_grids(f,date,cycle,factor):
+    """Read a consistent, north-to-south global GFS analysis."""
+
     levels, surface = {}, {}
     while True:
         h = codes_grib_new_from_file(f)
@@ -47,22 +49,26 @@ def extract(f,date,cycle):
         def get(k): return codes_get(h,k)
         assert get('dataDate') == int(date) and get('dataTime') == int(cycle)*100 and get('endStep')==0
         key, kind = get('shortName'), get('typeOfLevel')
-        if kind in ['isobaricInhPa','isobaricInPa'] and key in ['u','v','gh','wz']:
+        pressure = kind in ['isobaricInhPa','isobaricInPa'] and key in ['u','v','gh','wz']
+        if pressure or key in ['10u','10v','orog','sp','prmsl']:
+            assert get('Ni')==360*factor and get('Nj')==180*factor+1
+            assert get('latitudeOfFirstGridPointInDegrees')==90 and get('longitudeOfFirstGridPointInDegrees')==0
+            assert get('scanningMode')==0
+        if pressure:
             if key=='wz':
                 assert get('units')=='m s**-1' and get('numberOfMissing')==0
             p = get('level') / (100 if kind=='isobaricInPa' else 1)
             levels.setdefault(p,{})[key] = codes_get_values(h)
         elif key in ['10u','10v','orog','sp','prmsl']:
-            assert get('Ni')==360 and get('Nj')==181 and get('latitudeOfFirstGridPointInDegrees')==90 and get('longitudeOfFirstGridPointInDegrees')==0
             surface[key] = codes_get_values(h)
         codes_release(h)
-        if len(surface)==5 and 1 in levels: break
+        if factor==1 and len(surface)==5 and 1 in levels: break
+    assert len(surface)==5 and all(len(lev)==4 for lev in levels.values())
+    return levels,surface
+
+def at_heights(levels,surface,targets):
     ps = sorted(levels,reverse=True)
-    assert min(ps)<=0.2 and max(ps)==1000
-    # Bracket each target geopotential height using above-ground GFS levels.
-    data = bytearray()
-    scales = []
-    for z in heights:
+    for z in targets:
         z0 = surface['orog'] + 10
         a,b,c = surface['10u'],surface['10v'],np.log(surface['sp']/100)-10/8300
         if z==10:
@@ -80,6 +86,15 @@ def extract(f,date,cycle):
                 z0,a,b,c = [np.where(valid,hi,lo) for lo,hi in [(z0,top),(a,lev['u']),(b,lev['v']),(c,np.log(pressure))]]
             p = np.exp(p)
             assert np.isfinite(p[surface['orog']+10<=z]).all()
+        yield z,u,v,p
+
+def extract(f,date,cycle):
+    levels,surface = read_grids(f,date,cycle,1)
+    ps = sorted(levels,reverse=True)
+    assert min(ps)<=0.2 and max(ps)==1000
+    data = bytearray()
+    scales = []
+    for z,u,v,p in at_heights(levels,surface,heights):
         scale = 10**int(np.floor(np.log10(32000/np.nanmax(p))))
         scales.append(scale)
         for field,mult in [(u,10),(v,10),(p,scale)]:

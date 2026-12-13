@@ -41,7 +41,7 @@ function initProbeControls(){
    if(e.button!==0||probeDrag||!selected)return;
    e.preventDefault();
    handle.setPointerCapture(e.pointerId);
-   probeDrag={id:e.pointerId,i,start:probePosition()[i],x:e.clientX,y:e.clientY,vector:a.vector};
+   probeDrag={id:e.pointerId,i,start:i===2&&selectedZ===null?floorHeight(...selected)/1000:probePosition()[i],x:e.clientX,y:e.clientY,vector:a.vector};
    handle.classList.add('dragging');
    a.slider.parentElement.classList.add('dragging');
   };
@@ -63,7 +63,7 @@ function initProbeControls(){
  $('probeCenter').onclick=()=>{[lon,lat]=selected;refresh()};
 }
 function probePosition(){
- return [areaX+wrap(selected[0]-areaX),selected[1],selectedZ===null?lower:selectedZ/1000];
+ return [areaX+wrap(selected[0]-areaX),selected[1],selectedZ===null?floorHeight(...selected)/1000:selectedZ/1000];
 }
 function moveProbe(i,value){
  if(!mode||!selected||!Number.isFinite(value))return;
@@ -109,8 +109,9 @@ function syncProbeControls(){
  drawProbeAxes(values,limits);
 }
 function drawProbeAxes(values,limits){
- const [x,y]=volGeo(...selected,selectedZ??lower*1000);
- const foot=volGeo(...selected,lower*1000);
+ const floor=floorHeight(...selected);
+ const [x,y]=volGeo(...selected,selectedZ??floor);
+ const foot=volGeo(...selected,floor);
  $('axisDrop').setAttribute('d',`M${x},${y}L${foot[0]},${foot[1]}`);
  $('axisFoot').setAttribute('transform',`translate(${foot[0]} ${foot[1]})`);
  for(const id of ['axisOrigin','axisDot'])$(id).setAttribute('transform',`translate(${x} ${y})`);

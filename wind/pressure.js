@@ -1,12 +1,14 @@
 // Connect marching-squares crossings by grid edge, including the 0° seam.
 function contours(f){
  if(f.lines)return f.lines;
- const buckets=new Map(),step=f.interval,p=f.p;
- for(let j=0;j<180;j++)for(let i=0;i<360;i++){
-  const a=j*360+i,b=i===359?a-359:a+1;
-  const z=[p[a],p[b],p[b+360],p[a+360]];
-  if(Math.min(...z)<0)continue;
-  const low=Math.ceil(Math.min(...z)/f.sc/step),high=Math.floor(Math.max(...z)/f.sc/step);
+ const buckets=new Map(),step=f.interval,p=f.p,w=360*f.factor;
+ for(let j=0;j<w/2;j++)for(let i=0;i<w;i++){
+  const a=j*w+i,b=i===w-1?a-w+1:a+1;
+  const min=Math.min(p[a],p[b],p[b+w],p[a+w]);
+  if(min<0)continue;
+  const low=Math.ceil(min/f.sc/step),high=Math.floor(Math.max(p[a],p[b],p[b+w],p[a+w])/f.sc/step);
+  if(low>high)continue;
+  const z=[p[a],p[b],p[b+w],p[a+w]];
   for(let h=low;h<=high;h++){
    const v=h*step*f.sc,edges=[];
    if(!buckets.has(h))buckets.set(h,new Map());
@@ -14,10 +16,10 @@ function contours(f){
    for(let k=0;k<4;k++){
     const m=(k+1)%4;
     if((z[k]<v)===(z[m]<v))continue;
-    const key=[a,b+N,a+360,a+N][k];
+    const key=[a,b+p.length,a+w,a+p.length][k];
     if(!nodes.has(key)){
      const t=(v-z[k])/(z[m]-z[k]);
-     nodes.set(key,{x:i+[t,1,1-t,0][k],y:90-j-[0,t,1,1-t][k],links:[]});
+     nodes.set(key,{x:(i+[t,1,1-t,0][k])/f.factor,y:90-(j+[0,t,1,1-t][k])/f.factor,links:[]});
     }
     edges.push(nodes.get(key));
    }
@@ -76,9 +78,27 @@ function pressureHover(x,y){
  const tip=$('pressureTip');tip.hidden=false;tip.textContent=hit.value+' hPa';
  tip.style.left=clamp(x+13,6,W-104)+'px';tip.style.top=Math.max(5,y-42)+'px';
 }
+// Keep only continuous runs inside the current 3D domain. Reuse their
+// geographic coordinates on rotation, but project and label each frame.
+function terrainContours(f){
+ const mesh=ground.mesh;
+ if(mesh.contours)return mesh.contours;
+ const runs=[];
+ for(const {pts,value} of contours(f)){
+  let run;
+  for(const p of pts){
+   if(Math.abs(p[1]-areaY)>range/2||Math.abs(wrap(p[0]-areaX))>span/2){
+    run=null;continue;
+   }
+   if(!run){run=[];runs.push({value,pts:run})}
+   run.push(p);
+  }
+ }
+ return mesh.contours=runs;
+}
 function pressurePaths(g,f,pr,base=false){
  const paths=[],combined=new Path2D();
- for(const {pts,value} of contours(f)){
+ for(const {pts,value} of (base?terrainContours(f):contours(f))){
   let line;
   for(const point of pts){
    const [x,y,z]=pr(point[0],point[1]);

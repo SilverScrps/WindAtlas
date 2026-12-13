@@ -12,7 +12,8 @@ html = (root/'index.html').read_text(encoding='utf-8')
 license_text = (root.parent / 'LICENSE').read_text(encoding='utf-8')
 html = html.replace('<!DOCTYPE html>', '<!DOCTYPE html>\n<!-- WindAtlas\n' + license_text + '-->', 1)
 html = html.replace('<link rel="stylesheet" href="style.css">', '<style>\n'+(root/'style.css').read_text(encoding='utf-8')+'\n</style>')
-for name in ['earth.js','weather.js','pressure.js','vertical.js','volume.js','probe.js','app.js']:
+html = html.replace('<script async src="low-grid.js" onerror="lowUnavailable()">','<script src="low-grid.js">')
+for name in ['earth.js','weather.js','pressure.js','vertical.js','webgl.js','terrain.js','volume.js','probe.js','section.js','resolution.js','app.js','low-grid.js']:
     text = (root/name).read_text(encoding='utf-8')
     assert '</script' not in text.lower()
     html = html.replace(f'<script src="{name}"></script>','<script>\n'+text+'\n</script>')
