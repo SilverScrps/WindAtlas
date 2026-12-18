@@ -11,15 +11,17 @@
     <a href="README.md">简体中文</a>　·
     <a href="CHANGELOG.md">Changelog</a>　·
     <a href="LICENSE">MIT</a>
-    · <a href="https://github.com/SilverScrps/WindAtlas/releases/tag/v3.5.0">Smaller downloads and release notes</a>
+    · <a href="https://github.com/SilverScrps/WindAtlas/releases/tag/v3.5.0">v3.5.0 release notes</a>
   </p>
   <img src="docs/images/globe.png" width="100%" alt="A band of strong winds at 11 km crosses eastern China and Japan, with labeled isobars tracing its path.">
-  <p><sub>East Asian jet stream　·　11 km / 36,089 ft　·　NOAA GFS　·　12 Dec 2026 12:00 UTC</sub></p>
+  <p><sub>East Asian jet stream　·　11 km / 36,089 ft　·　NOAA GFS　·　18 Dec 2026 00:00 UTC</sub></p>
 </div>
 
 ## First flight
 
 Download [WindAtlas.zip](dist/WindAtlas.zip?raw=true) (about 53 MB), extract it and open `WindAtlas.html` in a browser. The file includes the map and all weather data. No account, API key or server is needed. If you have the source, open the root `index.html`. The interface is in Simplified Chinese.
+
+Smaller downloads for 18 Dec 2026. Extract all four ZIPs to one folder and open `WindAtlas.html`. [1](https://raw.githubusercontent.com/SilverScrps/WindAtlas/downloads/20261218-00/WindAtlas-20261218-1.zip) · [2](https://raw.githubusercontent.com/SilverScrps/WindAtlas/downloads/20261218-00/WindAtlas-20261218-2.zip) · [3](https://raw.githubusercontent.com/SilverScrps/WindAtlas/downloads/20261218-00/WindAtlas-20261218-3.zip) · [4](https://raw.githubusercontent.com/SilverScrps/WindAtlas/downloads/20261218-00/WindAtlas-20261218-4.zip)
 
 1. **Find the jet.** At the default 11 km level, follow the red and purple band over East Asia. Hover over an isobar to read pressure in hPa. Click the band to see how wind speed changes with altitude.
 2. **Turn the jet sideways.** Select 三维粒子云 (3D cloud), 低空与急流 (0–16 km) and 侧视 (side view). Narrow the altitude range to 8–13 km. Press Space to pause and click a particle for its position, wind and pressure.
@@ -58,7 +60,7 @@ Vertical motion uses **DZDT**, the GFS geometric vertical velocity in m/s, sampl
 
 <img src="docs/images/vertical.png" width="100%" alt="A side view of ascent and descent between the surface and 16 km.">
 
-> The included **0.25° and 1° GFS analysis** represents a single instant, 12 December 2026 at 12:00 UTC. The animation accelerates time and exaggerates height. These trajectories are unsuitable for weather forecasting, local turbulence assessment or flight planning.
+> The included **0.25° and 1° GFS analysis** represents a single instant, 18 December 2026 at 00:00 UTC. The animation accelerates time and exaggerates height. These trajectories are unsuitable for weather forecasting, local turbulence assessment or flight planning.
 
 ## Development
 
@@ -77,8 +79,8 @@ Choose a UTC date and cycle available from NOAA. Use the same cycle for both gri
 
 ```sh
 python -m pip install numpy eccodes Pillow
-python wind/data.py 20261212 12
-python wind/low_data.py 20261212 12
+python wind/data.py 20261218 00
+python wind/low_data.py 20261218 00
 python wind/build.py
 ```
 
@@ -102,6 +104,6 @@ Issues and pull requests are welcome. Please include your browser version, view 
 
 ## Data and license
 
-- [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) supplies wind, pressure, geopotential height and model terrain. [0.25° GRIB2](https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261212/12/atmos/gfs.t12z.pgrb2.0p25.f000) · [1° GRIB2](https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261212/12/atmos/gfs.t12z.pgrb2.1p00.f000)
+- [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) supplies wind, pressure, geopotential height and model terrain. [0.25° GRIB2](https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261218/00/atmos/gfs.t00z.pgrb2.0p25.f000) · [1° GRIB2](https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261218/00/atmos/gfs.t00z.pgrb2.1p00.f000)
 - [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) supplies public domain shaded relief, land and coastlines.
 - The code is available under the [MIT License](LICENSE). Weather and map data remain subject to their respective source terms.

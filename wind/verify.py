@@ -22,11 +22,11 @@ def check(browser):
     assert run('''()=>{
       if(fields[0].u.length!==1440*721||fields[6].u.length!==360*181)return false;
       const a=[0,0,0],b=[0,0,0],c=[0,0,0];
-      if(meta.time==='2026-12-12T12:00:00Z'){
+      if(meta.time==='2026-12-18T00:00:00Z'){
         // Independent samples from the NOAA 0.25-degree GRIB inventory.
         if(elevation(86.75,27.75)!==4436||elevation(114.25,30.5)!==29)return false;
-        if(!sample(fields[0],114.25,30.5,a)||Math.abs(a[0]+1.2)>1e-6||a[2]!==1026.3)return false;
-        if(Math.abs(verticalAt(114.25,30.5,7407)-.2339001)>.00006)return false;
+        if(!sample(fields[0],114.25,30.5,a)||Math.abs(a[0]+1.2)>1e-6||a[2]!==1030.3)return false;
+        if(Math.abs(verticalAt(114.25,30.5,7341)-.0137082)>.00006)return false;
       }
       for(const [x,y] of [[114.25,30.5],[86.75,27.75],[-.03,35],[179.98,-6]]){
         for(const z of [8000,9000,9500,10000]){
@@ -161,7 +161,7 @@ def check(browser):
       const dt=.4,factor=.034*clamp(dx/810,.65,1.35),a=[0,0];
       let maxError=0,n=0;cloudFrame(dt);
       volumeParticles.forEach((p,i)=>{
-       const [x,y,z]=before[i];if(!p.visible||p.speed<.5||Math.abs(x-p.x)>2)return;
+       const [x,y,z,end]=before[i];if(!p.visible||p.speed<.5||p.end!==end)return;
        if(z!==p.z)throw Error('Vertical switch failure');
        const dist=Math.hypot(wrap(p.x-x)*Math.cos(y*D),p.y-y);
        maxError=Math.max(maxError,Math.abs(dist*lonScale/(factor*dt*p.speed)-1));n++;

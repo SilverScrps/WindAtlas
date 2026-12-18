@@ -11,15 +11,17 @@
     <a href="README.en.md">English</a>　·
     <a href="CHANGELOG.md">更新日志</a>　·
     <a href="LICENSE">MIT</a>
-    · <a href="https://github.com/SilverScrps/WindAtlas/releases/tag/v3.5.0">分包下载与更新说明</a>
+    · <a href="https://github.com/SilverScrps/WindAtlas/releases/tag/v3.5.0">v3.5.0 发布说明</a>
   </p>
   <img src="docs/images/globe.png" width="100%" alt="以东亚为中心的三维地球。11 公里高度的高速气流从中国东部延伸到日本以东，等压线数值沿曲线标注。">
-  <p><sub>东亚上空的急流　·　11 km / 36,089 ft　·　NOAA GFS　·　2026-12-12 12:00 UTC</sub></p>
+  <p><sub>东亚上空的急流　·　11 km / 36,089 ft　·　NOAA GFS　·　2026-12-18 00:00 UTC</sub></p>
 </div>
 
 ## 第一次探索
 
 下载 [WindAtlas.zip](dist/WindAtlas.zip?raw=true)（约 53 MB），解压后用浏览器打开 `WindAtlas.html`。地图和气象数据都在文件里，无需安装、注册或申请密钥。已有源码的读者也可以直接打开根目录的 `index.html`。
+
+12 月 18 日分包下载。将四个 ZIP 解压到同一目录，再打开 `WindAtlas.html`。 [1](https://raw.githubusercontent.com/SilverScrps/WindAtlas/downloads/20261218-00/WindAtlas-20261218-1.zip) · [2](https://raw.githubusercontent.com/SilverScrps/WindAtlas/downloads/20261218-00/WindAtlas-20261218-2.zip) · [3](https://raw.githubusercontent.com/SilverScrps/WindAtlas/downloads/20261218-00/WindAtlas-20261218-3.zip) · [4](https://raw.githubusercontent.com/SilverScrps/WindAtlas/downloads/20261218-00/WindAtlas-20261218-4.zip)
 
 1. **沿着急流找一个点。** 在默认的 11 km 高度，沿东亚上空的红紫色风带移动。悬停等压线读取 hPa，单击风带查看当地从近地面到高空的风速剖面。
 2. **把风带转到侧面。** 切换到「三维粒子云」，选「低空与急流」和「侧视」。逐步把高度收窄到 8–13 km，观察高速气流最集中的高度。按空格暂停，点击粒子读取位置、风速、风向和气压。
@@ -58,7 +60,7 @@
 
 <img src="docs/images/vertical.png" width="100%" alt="0 至 16 公里侧视图，橙红色粒子表示上升，蓝色粒子表示下沉">
 
-> 内置数据是 2026 年 12 月 12 日 12:00 UTC 的 **0.25° 和 1° 单时次分析场**。动画将时间加速并放大高度轴。屏幕上的轨迹不能用于预测未来天气、判断局地湍流或规划飞行。[查看插值、色标与限制](wind/README.md#数据与算法)
+> 内置数据是 2026 年 12 月 18 日 00:00 UTC 的 **0.25° 和 1° 单时次分析场**。动画将时间加速并放大高度轴。屏幕上的轨迹不能用于预测未来天气、判断局地湍流或规划飞行。[查看插值、色标与限制](wind/README.md#数据与算法)
 
 ## 开发与数据更新
 
@@ -77,8 +79,8 @@ python wind/build.py
 
 ```sh
 python -m pip install numpy eccodes Pillow
-python wind/data.py 20261212 12
-python wind/low_data.py 20261212 12
+python wind/data.py 20261218 00
+python wind/low_data.py 20261218 00
 python wind/build.py
 ```
 
@@ -102,6 +104,6 @@ python wind/verify.py
 
 ## 数据与许可
 
-- [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) 提供全球风、气压、位势高度和模式地形。[0.25° 原始文件](https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261212/12/atmos/gfs.t12z.pgrb2.0p25.f000) · [1° 原始文件](https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261212/12/atmos/gfs.t12z.pgrb2.1p00.f000)
+- [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) 提供全球风、气压、位势高度和模式地形。[0.25° 原始文件](https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261218/00/atmos/gfs.t00z.pgrb2.0p25.f000) · [1° 原始文件](https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261218/00/atmos/gfs.t00z.pgrb2.1p00.f000)
 - [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) 提供公有领域的地形晕渲、陆地和海岸线数据。
 - 项目代码采用 [MIT 许可证](LICENSE)。气象及地图数据遵循各自来源的使用条款。
